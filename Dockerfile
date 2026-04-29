@@ -1,3 +1,3 @@
-FROM cimg/go:1.21
+FROM cimg/go:1.26.2
 
 COPY circlegen /usr/local/go/bin/circlegen
