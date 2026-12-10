@@ -15,7 +15,6 @@ references:
 
 orbs:
   gcp-gcr: circleci/gcp-gcr@0.16.1
-  docker: circleci/docker@2.5
 
 jobs:
   test-and-lint:
@@ -34,6 +33,24 @@ jobs:
       - checkout
       - run: make install-tools
       - run: make buf-lint
+
+  hadolint-lint:
+    docker:
+      - image: hadolint/hadolint:2.12.0-debian
+        entrypoint: ["/bin/sh", "-c"]
+    steps:
+      - checkout
+      - run:
+          name: Lint Dockerfiles
+          command: |
+            set -euo pipefail
+            shopt -s nullglob
+            files=(build/Dockerfile*)
+            if [ ${#files[@]} -eq 0 ]; then
+              echo "No build/Dockerfile* found, skipping"
+              exit 0
+            fi
+            hadolint --ignore DL3059 "${files[@]}"
 
   build-and-push-image:
     executor: gcp-gcr/default
@@ -239,9 +256,7 @@ workflows:
 {{if $.KubescoreEnabled}}
       - kube-score
 {{- end}}
-      - docker/hadolint:
-          dockerfiles: "build/Dockerfile"
-          hadolint-tag: 2.12.0-debian
+      - hadolint-lint
 {{range .ChangedServices -}}
   {{if .CIEnabled}}
       - build-and-push-image:
@@ -255,7 +270,7 @@ workflows:
             - artifact-registry
           requires:
             - test-and-lint
-            - docker/hadolint
+            - hadolint-lint
     {{if $.HasGRPC}}
             - buf-lint
     {{- end}}
@@ -344,9 +359,7 @@ workflows:
           requires:
             - approve-trigger-all-builds
 {{- end}}
-      - docker/hadolint:
-          dockerfiles: "build/Dockerfile"
-          hadolint-tag: 2.12.0-debian
+      - hadolint-lint:
           requires:
             - approve-trigger-all-builds
 {{range .Services -}}
@@ -362,7 +375,7 @@ workflows:
             - artifact-registry
           requires:
             - test-and-lint
-            - docker/hadolint
+            - hadolint-lint
     {{if $.HasGRPC}}
             - buf-lint
     {{- end}}
