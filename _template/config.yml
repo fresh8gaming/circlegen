@@ -36,21 +36,25 @@ jobs:
 
   hadolint-lint:
     docker:
-      - image: hadolint/hadolint:2.12.0-debian
-        entrypoint: ["/bin/sh", "-c"]
+      - image: cimg/base:stable
     steps:
       - checkout
       - run:
           name: Lint Dockerfiles
+          shell: /bin/bash
           command: |
             set -euo pipefail
+            HADOLINT_VERSION=2.12.0
+            curl -fsSL -o /tmp/hadolint \
+              "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-Linux-x86_64"
+            chmod +x /tmp/hadolint
             shopt -s nullglob
             files=(build/Dockerfile*)
             if [ ${#files[@]} -eq 0 ]; then
               echo "No build/Dockerfile* found, skipping"
               exit 0
             fi
-            hadolint --ignore DL3059 "${files[@]}"
+            /tmp/hadolint --ignore DL3059 "${files[@]}"
 
   build-and-push-image:
     executor: gcp-gcr/default
